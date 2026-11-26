@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <title>UI preview</title>
+    <style>
+      body { margin: 0; padding: 16px; background: #dfe6e2; font-family: system-ui; }
+      section { margin-bottom: 28px; }
+      h2 { margin: 0 0 8px; font: 600 12px/1.4 system-ui; color: #34463e; text-transform: uppercase; letter-spacing: .08em; }
+      .frame { display: inline-block; background: #fff; border: 1px solid #a9b8b1; box-shadow: 0 3px 14px rgba(0,0,0,.1); }
+      iframe { display: block; border: 0; background: #fff; }
+      .scale-desktop { width: 749px; height: 494px; overflow: hidden; }
+      .scale-desktop iframe { transform: scale(.52); transform-origin: top left; }
+      .scale-tablet { width: 709px; height: 560px; overflow: hidden; }
+      .scale-tablet iframe { transform: scale(.85); transform-origin: top left; }
+    </style>
+  </head>
+  <body>
+    <section id="s-admin-desktop">
+      <h2>Admin · 1440px</h2>
+      <div class="frame scale-desktop"><iframe src="/admin" width="1440" height="950" title="Admin desktop"></iframe></div>
+    </section>
+    <section id="s-admin-table">
+      <h2>Admin tabel · 1440px</h2>
+      <div class="frame scale-desktop"><iframe src="/admin#presensi" width="1440" height="950" title="Admin tabel"></iframe></div>
+    </section>
+    <section id="s-admin-tablet">
+      <h2>Admin · 834px</h2>
+      <div class="frame scale-tablet"><iframe src="/admin" width="834" height="659" title="Admin tablet"></iframe></div>
+    </section>
+    <section id="s-admin-mobile">
+      <h2>Admin · 375px</h2>
+      <div class="frame"><iframe src="/admin" width="375" height="812" title="Admin mobile"></iframe></div>
+    </section>
+    <section id="s-admin-mobile-table">
+      <h2>Admin tabel · 375px</h2>
+      <div class="frame"><iframe src="/admin#presensi" width="375" height="812" title="Admin mobile tabel"></iframe></div>
+    </section>
+    <section id="s-admin-claims-mobile">
+      <h2>Admin klaim · 375px</h2>
+      <div class="frame"><iframe src="/admin#klaim" width="375" height="812" title="Admin klaim mobile"></iframe></div>
+    </section>
+    <section id="s-admin-claims-desktop">
+      <h2>Admin klaim · 1440px</h2>
+      <div class="frame scale-desktop"><iframe src="/admin#klaim" width="1440" height="950" title="Admin klaim desktop"></iframe></div>
+    </section>
+    <section id="s-public-desktop">
+      <h2>Peserta · 1440px</h2>
+      <div class="frame scale-desktop"><iframe src="/p/token-uji-dev-2026" width="1440" height="950" title="Peserta desktop"></iframe></div>
+    </section>
+    <section id="s-public-mobile">
+      <h2>Peserta · 375px</h2>
+      <div class="frame"><iframe src="/p/token-uji-dev-2026" width="375" height="812" title="Peserta mobile"></iframe></div>
+    </section>
+    <section id="s-public-small">
+      <h2>Peserta · 320px</h2>
+      <div class="frame"><iframe src="/p/token-uji-dev-2026" width="320" height="812" title="Peserta 320px"></iframe></div>
+    </section>
+  </body>
+</html>
