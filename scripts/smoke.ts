@@ -44,11 +44,15 @@ function check(name: string, cond: boolean): void {
   }
 }
 
-const server = spawn(path.join('node_modules', '.bin', 'next'), ['start', '-p', String(PORT)], {
-  cwd: process.cwd(),
-  stdio: 'ignore',
-  env: { ...process.env },
-});
+const server = spawn(
+  process.execPath,
+  [path.join('node_modules', 'next', 'dist', 'bin', 'next'), 'start', '-p', String(PORT)],
+  {
+    cwd: process.cwd(),
+    stdio: 'ignore',
+    env: { ...process.env },
+  },
+);
 
 try {
   await onceReady();
