@@ -302,14 +302,15 @@ console.log('\n[7] produksi tanpa token Blob melempar error jelas (lazy)');
 console.log('\n[8] sanity data peserta');
 {
   const all = (await import('../lib/data.ts')).participants;
-  check('18 peserta terdaftar', all.length === 18);
+  check('19 peserta terdaftar', all.length === 19);
   check('0 unmul', all.filter((p) => (p.group as string) === 'unmul').length === 0);
-  check('14 mitra (semua canClaim)', all.filter((p) => p.group === 'mitra' && p.canClaim).length === 14);
+  check('15 mitra (semua canClaim)', all.filter((p) => p.group === 'mitra' && p.canClaim).length === 15);
   check('4 staf GC (semua canClaim)', all.filter((p) => p.group === 'gc' && p.canClaim).length === 4);
   check('mitra dkp 8', all.filter((p) => p.org === 'dkp').length === 8);
   check('Dr. Dadang ada di staf GC', getParticipant('p007')?.group === 'gc');
   check('p001/p036a tidak ada lagi', !getParticipant('p001') && !getParticipant('p036a'));
   check('p055/p056 tidak ada', !getParticipant('p055') && !getParticipant('p056'));
+  check('Bripka Caba Cristianto di Polairud', getParticipant('p060')?.org === 'polairud');
   check('semua peserta berhak klaim', all.every((p) => p.canClaim));
 }
 

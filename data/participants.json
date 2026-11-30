@@ -12,9 +12,10 @@
   { "id": "p051", "no": 11, "name": "Eva Wardhani, S.Pi., M.Ling.", "title": "Pengawas Perikanan DKP Provinsi Kalimantan Timur", "group": "mitra", "org": "dkp", "canClaim": true },
   { "id": "p052", "no": 12, "name": "Indra Mahardika, S.E.", "title": "Kepala Kampung Pulau Derawan", "group": "mitra", "org": "kampung", "canClaim": true },
   { "id": "p053", "no": 13, "name": "Bripka Carolus Wato", "title": "Kepala Markas Unit Patroli Berau, Polairud Polda Kalimantan Timur", "group": "mitra", "org": "polairud", "canClaim": true },
-  { "id": "p054", "no": 14, "name": "Ir. Tri Murti Rahayu, M.Si.,M.M.", "title": "Wakil Ketua II KORMI Provinsi Kalimantan Timur", "group": "mitra", "org": "kormi", "canClaim": true },
-  { "id": "p007", "no": 15, "name": "Dr. Dadang I K Mujiono, M.A.", "title": "Direktur Indonesia Global Conservation", "group": "gc", "canClaim": true },
-  { "id": "p057", "no": 16, "name": "Zenobia Z Helza, M.M.", "title": "Koordinator Proteksi Pulau Derawan GC/YLBKD", "group": "gc", "canClaim": true },
-  { "id": "p058", "no": 17, "name": "Wahyu K Bakti, S.Kom", "title": "IT Specialist and Web Developer GC/YLBKD", "group": "gc", "canClaim": true },
-  { "id": "p059", "no": 18, "name": "Nurul Aspiyanti, S.E.", "title": "Manager Keuangan GC/YLBKD", "group": "gc", "canClaim": true }
+  { "id": "p060", "no": 14, "name": "Bripka Caba Cristianto", "title": "Anggota Markas Unit Patroli Berau, Polairud Polda Kalimantan Timur", "group": "mitra", "org": "polairud", "canClaim": true },
+  { "id": "p054", "no": 15, "name": "Ir. Tri Murti Rahayu, M.Si.,M.M.", "title": "Wakil Ketua II KORMI Provinsi Kalimantan Timur", "group": "mitra", "org": "kormi", "canClaim": true },
+  { "id": "p007", "no": 16, "name": "Dr. Dadang I K Mujiono, M.A.", "title": "Direktur Indonesia Global Conservation", "group": "gc", "canClaim": true },
+  { "id": "p057", "no": 17, "name": "Zenobia Z Helza, M.M.", "title": "Koordinator Proteksi Pulau Derawan GC/YLBKD", "group": "gc", "canClaim": true },
+  { "id": "p058", "no": 18, "name": "Wahyu K Bakti, S.Kom", "title": "IT Specialist and Web Developer GC/YLBKD", "group": "gc", "canClaim": true },
+  { "id": "p059", "no": 19, "name": "Nurul Aspiyanti, S.E.", "title": "Manager Keuangan GC/YLBKD", "group": "gc", "canClaim": true }
 ]

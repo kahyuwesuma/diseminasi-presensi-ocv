@@ -23,8 +23,8 @@ export const EVENT_LINE =
 export const participants: Participant[] = raw as Participant[];
 
 // Validasi ringan agar kesalahan pada data terdeteksi sejak awal.
-if (participants.length !== 18) {
-  throw new Error(`data/participants.json: expected 18 entries, got ${participants.length}`);
+if (participants.length !== 19) {
+  throw new Error(`data/participants.json: expected 19 entries, got ${participants.length}`);
 }
 {
   const ids = new Set(participants.map((p) => p.id));
@@ -32,8 +32,8 @@ if (participants.length !== 18) {
     throw new Error('data/participants.json: duplicate ids');
   }
   const mitra = participants.filter((p) => p.group === 'mitra');
-  if (mitra.length !== 14 || !mitra.every((p) => p.canClaim && p.org)) {
-    throw new Error('data/participants.json: mitra must be 14 with org and canClaim=true');
+  if (mitra.length !== 15 || !mitra.every((p) => p.canClaim && p.org)) {
+    throw new Error('data/participants.json: mitra must be 15 with org and canClaim=true');
   }
   const gc = participants.filter((p) => p.group === 'gc');
   if (gc.length !== 4 || !gc.every((p) => p.canClaim)) {
