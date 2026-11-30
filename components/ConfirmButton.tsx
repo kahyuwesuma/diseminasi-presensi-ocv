@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 /**
  * Tombol submit dengan dialog konfirmasi yang dapat diakses
@@ -22,6 +22,7 @@ export default function ConfirmButton({
   const [open, setOpen] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const submitRef = useRef<HTMLButtonElement>(null);
+  const titleId = useId();
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -54,7 +55,7 @@ export default function ConfirmButton({
       <dialog
         ref={dialogRef}
         className="modal"
-        aria-labelledby="confirm-title"
+        aria-labelledby={titleId}
         onClose={() => setOpen(false)}
         onClick={(event) => {
           if (event.target === dialogRef.current) setOpen(false);
@@ -76,7 +77,7 @@ export default function ConfirmButton({
               <path d="M12 9v4M12 17h.01" />
             </svg>
           </span>
-          <h2 id="confirm-title">{title}</h2>
+          <h2 id={titleId}>{title}</h2>
           <p>{message}</p>
           <div className="modal-actions">
             <button type="button" className="btn btn-secondary" onClick={() => setOpen(false)}>

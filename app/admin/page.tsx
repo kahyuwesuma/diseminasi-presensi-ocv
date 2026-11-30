@@ -3,14 +3,15 @@ import AdminLogin from '@/components/AdminLogin';
 import AdminShell from '@/components/AdminShell';
 import AttendanceTable, { type AttendanceRow } from '@/components/AttendanceTable';
 import ClaimsTable, { type ClaimRowView } from '@/components/ClaimsTable';
-import { logoutAction, manualCheckInAction } from './actions';
+import ManualCheckInForm from '@/components/ManualCheckInForm';
+import { logoutAction } from './actions';
 import { isAdmin, isConfigured } from '@/lib/auth';
 import { getStore } from '@/lib/store';
 import { listAllAttendance, listLatestClaims, type ClaimRow } from '@/lib/repo';
 import {
   EVENT_TITLE,
   TOTAL,
-  TOTAL_MITRA,
+  TOTAL_CLAIM,
   participants,
   sortByNo,
 } from '@/lib/data';
@@ -19,9 +20,9 @@ import { ORG_LABELS } from '@/data/banks';
 export const dynamic = 'force-dynamic';
 
 const GROUP_LABELS: Record<string, string> = {
-  unmul: 'Unmul / FISIP',
-  mitra: 'Mitra / Instansi',
-  gc: 'Global Conservation / YLBKD',
+  mitra: 'Mitra GC',
+  gc: 'Staf GC',
+  lainnya: 'Lain-lain',
 };
 
 function affiliation(p: { group: string; org?: string }): string {
@@ -45,7 +46,7 @@ function witaFull(iso: string): string {
 export default async function AdminPage() {
   if (!(await isAdmin())) {
     return (
-      <div className="auth-shell">
+      <main className="auth-shell">
         <div className="auth-card">
           <Image
             src="/gc.png"
@@ -58,9 +59,9 @@ export default async function AdminPage() {
           <AdminLogin />
         </div>
         <p className="auth-foot">
-          Diseminasi Akhir Hasil Penelitian Hibah Global Conservation · FISIP Universitas Mulawarman
+          Diseminasi Akhir Hasil Penelitian · Global Conservation × FISIP Universitas Mulawarman
         </p>
-      </div>
+      </main>
     );
   }
 
@@ -73,36 +74,50 @@ export default async function AdminPage() {
     const store = await getStore();
     storageLabel = store.driver === 'blob' ? 'Vercel Blob' : 'Berkas lokal .data/ (mode pengembangan)';
     attendance = await listAllAttendance();
-    const mitraIds = participants.filter((p) => p.canClaim).map((p) => p.id);
-    claims = await listLatestClaims(mitraIds);
+    const claimIds = participants.filter((p) => p.canClaim).map((p) => p.id);
+    claims = await listLatestClaims(claimIds);
   } catch (err) {
     storageError = err instanceof Error ? err.message : 'Penyimpanan tidak dapat diakses.';
   }
 
-  const checkedInIds = new Set(attendance.map((a) => a.id));
-  const byAttendance = new Map(attendance.map((a) => [a.id, a]));
-  const mitra = sortByNo(participants.filter((p) => p.group === 'mitra'));
+  const guestAttendance = attendance.filter((a) => a.guest);
+  const byAttendance = new Map(attendance.filter((a) => !a.guest).map((a) => [a.id, a]));
+  const checkedInIds = new Set(
+    participants.filter((p) => byAttendance.has(p.id)).map((p) => p.id)
+  );
   const notCheckedIn = sortByNo(participants.filter((p) => !checkedInIds.has(p.id)));
 
-  const hadir = Math.min(attendance.length, TOTAL);
+  const hadir = checkedInIds.size;
   const belum = Math.max(TOTAL - hadir, 0);
   const hadirPct = TOTAL > 0 ? Math.round((hadir / TOTAL) * 100) : 0;
-  const klaimPct = TOTAL_MITRA > 0 ? Math.round((claims.size / TOTAL_MITRA) * 100) : 0;
+  const klaimPct = TOTAL_CLAIM > 0 ? Math.round((claims.size / TOTAL_CLAIM) * 100) : 0;
 
-  const attendanceRows: AttendanceRow[] = sortByNo(participants).map((p) => {
-    const a = byAttendance.get(p.id);
-    return {
-      id: p.id,
-      no: p.no,
-      name: p.name,
-      affiliation: affiliation(p),
-      checkedIn: Boolean(a),
-      time: a ? witaFull(a.checkedInAt) : '—',
-      method: a ? a.method : null,
-    };
-  });
+  const attendanceRows: AttendanceRow[] = sortByNo(participants)
+    .map((p) => {
+      const a = byAttendance.get(p.id);
+      return {
+        id: p.id,
+        no: p.no,
+        name: p.name,
+        affiliation: affiliation(p),
+        checkedIn: Boolean(a),
+        time: a ? witaFull(a.checkedInAt) : 'Belum ada',
+        method: a ? a.method : null,
+      };
+    })
+    .concat(
+      guestAttendance.map((a, i) => ({
+        id: a.id,
+        no: TOTAL + i + 1,
+        name: a.name || 'Peserta Lain-lain',
+        affiliation: a.affiliation || 'Lain-lain',
+        checkedIn: true,
+        time: witaFull(a.checkedInAt),
+        method: a.method,
+      }))
+    );
 
-  const claimRows: ClaimRowView[] = mitra.map((p) => {
+  const claimRows: ClaimRowView[] = sortByNo(participants.filter((p) => p.canClaim)).map((p) => {
     const c = claims.get(p.id);
     return {
       id: p.id,
@@ -145,14 +160,18 @@ export default async function AdminPage() {
               <span className="stat-label">Peserta hadir</span>
             </div>
             <div className="num">
-              {storageError ? '—' : hadir}
+              {storageError ? '-' : hadir}
               <span className="of">dari {TOTAL}</span>
             </div>
             <div className="progress" aria-hidden="true">
               <span style={{ width: `${storageError ? 0 : hadirPct}%` }} />
             </div>
             <div className="stat-foot">
-              {storageError ? 'Data belum tersedia' : `${hadirPct}% tingkat kehadiran`}
+              {storageError
+                ? 'Data belum tersedia'
+                : `${hadirPct}% tingkat kehadiran${
+                    guestAttendance.length > 0 ? ` · ${guestAttendance.length} lain-lain` : ''
+                  }`}
             </div>
           </article>
 
@@ -164,7 +183,7 @@ export default async function AdminPage() {
               <span className="stat-label">Belum hadir</span>
             </div>
             <div className="num">
-              {storageError ? '—' : belum}
+              {storageError ? '-' : belum}
               <span className="of">peserta</span>
             </div>
             <div className="progress is-amber" aria-hidden="true">
@@ -185,8 +204,8 @@ export default async function AdminPage() {
               <span className="stat-label">Klaim uang transport</span>
             </div>
             <div className="num">
-              {storageError ? '—' : claims.size}
-              <span className="of">dari {TOTAL_MITRA} mitra</span>
+              {storageError ? '-' : claims.size}
+              <span className="of">dari {TOTAL_CLAIM} peserta</span>
             </div>
             <div className="progress is-blue" aria-hidden="true">
               <span style={{ width: `${storageError ? 0 : klaimPct}%` }} />
@@ -214,7 +233,7 @@ export default async function AdminPage() {
         {!isConfigured() && (
           <div className="alert alert-danger" role="alert">
             <IconAlert />
-            <span>ADMIN_PIN / SESSION_SECRET belum diatur — login dinonaktifkan.</span>
+            <span>ADMIN_PIN / SESSION_SECRET belum diatur, login dinonaktifkan.</span>
           </div>
         )}
       </section>
@@ -223,17 +242,20 @@ export default async function AdminPage() {
         <div className="section-head">
           <div>
             <h2>Presensi peserta</h2>
-            <p className="page-sub">Catat kehadiran manual atau koreksi data presensi.</p>
+            <p className="page-sub">
+              Catat kehadiran manual atau koreksi data presensi. Membatalkan kehadiran juga
+              menghapus data rekening klaim transport.
+            </p>
           </div>
-          <span className="section-note">{TOTAL} peserta</span>
+          <span className="section-note">{attendanceRows.length} peserta</span>
         </div>
 
         <div className="panel" style={{ marginBottom: 16 }}>
           <div className="panel-head">
             <h3>Presensi manual</h3>
             <p className="hint">
-              Untuk peserta yang tidak dapat memindai QR. Presensi manual berlaku kapan saja,
-              termasuk di luar jadwal.
+              Untuk peserta yang tidak dapat memindai QR. Presensi manual dapat dilakukan kapan saja
+              selama aplikasi dapat diakses.
             </p>
           </div>
           {notCheckedIn.length === 0 ? (
@@ -243,23 +265,15 @@ export default async function AdminPage() {
               <span>Tidak ada peserta yang menunggu pencatatan kehadiran.</span>
             </div>
           ) : (
-            <form action={manualCheckInAction} className="form-inline">
-              <div className="field">
-                <label htmlFor="participant">Pilih nama peserta</label>
-                <select id="participant" name="participant" required>
-                  {notCheckedIn.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.no}. {p.name} — {affiliation(p)}
-                    </option>
-                  ))}
-                </select>
-                <p className="helper">{notCheckedIn.length} peserta belum tercatat hadir.</p>
-              </div>
-              <button type="submit" className="btn btn-primary">
-                <IconUserCheck />
-                Catat hadir
-              </button>
-            </form>
+            <ManualCheckInForm
+              participants={notCheckedIn.map((p) => ({
+                id: p.id,
+                no: p.no,
+                name: p.name,
+                affiliation: affiliation(p),
+                canClaim: p.canClaim,
+              }))}
+            />
           )}
         </div>
 
@@ -271,10 +285,10 @@ export default async function AdminPage() {
           <div>
             <h2>Klaim uang transport</h2>
             <p className="page-sub">
-              Nomor rekening mitra ditampilkan tersamarkan. Ekspor CSV berisi nomor lengkap.
+              Nomor rekening peserta ditampilkan tersamarkan. Ekspor CSV berisi nomor lengkap.
             </p>
           </div>
-          <span className="section-note">{TOTAL_MITRA} mitra</span>
+          <span className="section-note">{TOTAL_CLAIM} peserta</span>
         </div>
 
         <ClaimsTable rows={claimRows} />
@@ -373,16 +387,6 @@ function IconInfo() {
     <svg {...iconProps} width={17} height={17}>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 16v-4M12 8h.01" />
-    </svg>
-  );
-}
-
-function IconUserCheck() {
-  return (
-    <svg {...iconProps}>
-      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-      <circle cx="9" cy="7" r="4" />
-      <path d="m16 11 2 2 4-4" />
     </svg>
   );
 }

@@ -2,8 +2,8 @@
 
 import Image from 'next/image';
 import { useState } from 'react';
-import { checkInAction, claimStatusAction, saveClaimAction } from '@/app/actions';
-import { BANKS, ORG_LABELS, ORG_ORDER } from '@/data/banks';
+import { checkInAction, checkInGuestAction, claimStatusAction, saveClaimAction } from '@/app/actions';
+import { BANKS, BANK_LOGOS, ORG_LABELS, ORG_ORDER } from '@/data/banks';
 import {
   EVENT_LINE,
   EVENT_SUBTITLE,
@@ -15,9 +15,8 @@ import {
 } from '@/lib/data';
 
 const GROUP_LABELS: Record<Group, string> = {
-  unmul: 'Unmul / FISIP',
-  mitra: 'Mitra / Instansi',
-  gc: 'Global Conservation / YLBKD',
+  mitra: 'Mitra GC',
+  gc: 'Staf GC',
 };
 
 const EVENT_META = EVENT_LINE.split(' · ');
@@ -38,8 +37,6 @@ function initials(name: string): string {
 }
 
 type ErrorCode =
-  | 'NOT_OPEN'
-  | 'CLOSED'
   | 'NOT_ELIGIBLE'
   | 'NOT_CHECKED_IN'
   | 'DIGITS'
@@ -49,9 +46,7 @@ type ErrorCode =
   | 'NETWORK';
 
 const ERROR_TEXT: Record<ErrorCode, string> = {
-  NOT_OPEN: 'Presensi belum dibuka. Silakan coba lagi nanti.',
-  CLOSED: 'Presensi sudah ditutup. Silakan hubungi panitia.',
-  NOT_ELIGIBLE: 'Uang transport hanya untuk mitra kegiatan ini. Silakan hubungi panitia.',
+  NOT_ELIGIBLE: 'Uang transport hanya untuk Mitra GC dan Staf GC. Silakan hubungi panitia.',
   NOT_CHECKED_IN: 'Silakan presensi terlebih dahulu.',
   DIGITS: 'Nomor rekening hanya boleh berisi angka.',
   SHORT: 'Nomor rekening terlalu pendek.',
@@ -71,6 +66,9 @@ type Screen =
   | { s: 'group'; group: Group }
   | { s: 'org' }
   | { s: 'orgnames'; org: string }
+  | { s: 'guest' }
+  | { s: 'guestsaving' }
+  | { s: 'guestsuccess'; name: string; checkedInAt: string }
   | { s: 'confirm'; p: Participant; from: Screen }
   | { s: 'saving' }
   | {
@@ -117,8 +115,9 @@ export default function Flow({ token }: { token: string }) {
   const [claim, setClaim] = useState<ClaimForm>({ bank: '', number: '', holder: '' });
   const [claimError, setClaimError] = useState<string | null>(null);
   const [sentMasked, setSentMasked] = useState('');
+  const [guest, setGuest] = useState({ name: '', title: '', affiliation: '' });
 
-  const mitra = selected?.group === 'mitra' && selected.canClaim;
+  const canClaim = Boolean(selected?.canClaim);
 
   function goBack(current: Screen): Screen | null {
     switch (current.s) {
@@ -130,6 +129,12 @@ export default function Flow({ token }: { token: string }) {
         return { s: 'home' };
       case 'orgnames':
         return { s: 'org' };
+      case 'guest':
+        return { s: 'home' };
+      case 'guestsaving':
+        return { s: 'guest' };
+      case 'guestsuccess':
+        return { s: 'home' };
       case 'confirm':
         return current.from;
       case 'saving':
@@ -194,7 +199,26 @@ export default function Flow({ token }: { token: string }) {
     }
   }
 
-  // Masuk alur klaim: cek status dulu (mitra yang sudah mengisi langsung
+  async function doGuestCheckIn() {
+    setScreen({ s: 'guestsaving' });
+    try {
+      const res = await checkInGuestAction(token, guest);
+      if (res.ok) {
+        setScreen({ s: 'guestsuccess', name: guest.name.trim(), checkedInAt: res.checkedInAt });
+      } else {
+        setScreen({
+          s: 'error',
+          code: res.error,
+          retry: doGuestCheckIn,
+          back: { s: 'guest' },
+        });
+      }
+    } catch {
+      setScreen({ s: 'error', code: 'NETWORK', retry: doGuestCheckIn, back: { s: 'guest' } });
+    }
+  }
+
+  // Masuk alur klaim: cek status dulu (peserta yang sudah mengisi langsung
   // melihat "Data terkirim").
   async function enterClaim() {
     navigate({ s: 'claimintro' });
@@ -246,13 +270,16 @@ export default function Flow({ token }: { token: string }) {
 
       {showTopbar && (
         <div className="topbar">
-          {back && screen.s !== 'saving' && screen.s !== 'sending' && screen.s !== 'claimintro' && (
+          {back && screen.s !== 'saving' && screen.s !== 'sending' && screen.s !== 'guestsaving' && screen.s !== 'claimintro' && (
             <button type="button" className="backbtn" onClick={() => navigate(back)}>
               <IconChevronLeft />
               Kembali
             </button>
           )}
-          {(screen.s === 'saving' || screen.s === 'sending' || screen.s === 'claimintro') && (
+          {(screen.s === 'saving' ||
+            screen.s === 'sending' ||
+            screen.s === 'guestsaving' ||
+            screen.s === 'claimintro') && (
             <span className="backbtn" aria-hidden="true">
               <IconChevronLeft />
             </span>
@@ -305,7 +332,7 @@ export default function Flow({ token }: { token: string }) {
                   <IconBuilding />
                 </span>
                 <span className="card-body">
-                  <span className="t">Mitra dan Instansi</span>
+                  <span className="t">Mitra GC</span>
                   <span className="c">Dinas, kepolisian, Bank Indonesia, kampung, KORMI</span>
                 </span>
                 <span className="card-arrow" aria-hidden="true">
@@ -315,26 +342,26 @@ export default function Flow({ token }: { token: string }) {
               <button
                 type="button"
                 className="card"
-                onClick={() => navigate({ s: 'group', group: 'unmul' })}
+                onClick={() => navigate({ s: 'group', group: 'gc' })}
               >
                 <span className="card-icon" aria-hidden="true">
-                  <IconAcademic />
+                  <IconLeaf />
                 </span>
                 <span className="card-body">
-                  <span className="t">Unmul dan FISIP</span>
-                  <span className="c">Civitas akademika dan staf</span>
+                  <span className="t">Staf GC</span>
+                  <span className="c">Global Conservation dan YLBKD</span>
                 </span>
                 <span className="card-arrow" aria-hidden="true">
                   <IconChevronRight />
                 </span>
               </button>
-              <button type="button" className="card" onClick={() => navigate({ s: 'group', group: 'gc' })}>
+              <button type="button" className="card" onClick={() => navigate({ s: 'guest' })}>
                 <span className="card-icon" aria-hidden="true">
-                  <IconLeaf />
+                  <IconUserPlus />
                 </span>
                 <span className="card-body">
-                  <span className="t">Global Conservation dan YLBKD</span>
-                  <span className="c">Staf GC/YLBKD</span>
+                  <span className="t">Lain-lain</span>
+                  <span className="c">Isi nama, jabatan, dan instansi sendiri</span>
                 </span>
                 <span className="card-arrow" aria-hidden="true">
                   <IconChevronRight />
@@ -345,8 +372,8 @@ export default function Flow({ token }: { token: string }) {
             <p className="note">
               <IconInfo />
               <span>
-                Nama tidak ada di daftar? Silakan datang ke meja registrasi. Panitia akan membantu
-                mencatat kehadiran Bapak/Ibu.
+                Nama tidak ada di daftar Mitra GC atau Staf GC? Pilih <strong>Lain-lain</strong>,
+                lalu isi identitas Bapak/Ibu.
               </span>
             </p>
           </>
@@ -354,7 +381,7 @@ export default function Flow({ token }: { token: string }) {
 
         {screen.s === 'group' && (
           <>
-            <h1>{screen.group === 'unmul' ? 'Unmul dan FISIP' : 'Global Conservation dan YLBKD'}</h1>
+            <h1>{GROUP_LABELS[screen.group]}</h1>
             <p className="lead" style={{ marginTop: 6 }}>
               Cari atau pilih nama Bapak/Ibu.
             </p>
@@ -424,6 +451,85 @@ export default function Flow({ token }: { token: string }) {
           </>
         )}
 
+        {screen.s === 'guest' && (
+          <>
+            <h1>Isi identitas Bapak/Ibu</h1>
+            <p className="lead" style={{ marginTop: 6 }}>
+              Kehadiran akan dicatat pada kelompok Lain-lain.
+            </p>
+            <div className="field" style={{ marginTop: 18 }}>
+              <label htmlFor="guest-nama">Nama lengkap</label>
+              <input
+                id="guest-nama"
+                type="text"
+                value={guest.name}
+                onChange={(e) => setGuest((g) => ({ ...g, name: e.target.value }))}
+                placeholder="Nama lengkap"
+                autoComplete="name"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="guest-jabatan">Jabatan</label>
+              <input
+                id="guest-jabatan"
+                type="text"
+                value={guest.title}
+                onChange={(e) => setGuest((g) => ({ ...g, title: e.target.value }))}
+                placeholder="Jabatan"
+                autoComplete="organization-title"
+              />
+            </div>
+            <div className="field">
+              <label htmlFor="guest-instansi">Instansi / afiliasi</label>
+              <input
+                id="guest-instansi"
+                type="text"
+                value={guest.affiliation}
+                onChange={(e) => setGuest((g) => ({ ...g, affiliation: e.target.value }))}
+                placeholder="Instansi atau afiliasi"
+                autoComplete="organization"
+              />
+            </div>
+            <div className="btn-row">
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!guestValid(guest)}
+                onClick={doGuestCheckIn}
+              >
+                Ya, saya hadir
+              </button>
+            </div>
+          </>
+        )}
+
+        {screen.s === 'guestsaving' && (
+          <div className="loading" role="status" aria-live="polite">
+            <div className="spinner" aria-hidden="true" />
+            <p>Menyimpan kehadiran…</p>
+          </div>
+        )}
+
+        {screen.s === 'guestsuccess' && (
+          <>
+            <div className="ok-box">
+              <span className="success-icon" aria-hidden="true">
+                <IconCheck />
+              </span>
+              <p className="big">Presensi berhasil</p>
+              <p>
+                Terima kasih, {screen.name}. Kehadiran Bapak/Ibu tercatat pukul{' '}
+                <strong>{witaHHMM(screen.checkedInAt)} WITA</strong>.
+              </p>
+            </div>
+            <div className="btn-row">
+              <button type="button" className="btn btn-secondary" onClick={() => navigate({ s: 'home' })}>
+                Selesai
+              </button>
+            </div>
+          </>
+        )}
+
         {screen.s === 'confirm' && (
           <>
             <p className="success-eyebrow">Konfirmasi kehadiran</p>
@@ -480,7 +586,7 @@ export default function Flow({ token }: { token: string }) {
                 </>
               )}
             </div>
-            {mitra && (
+            {canClaim && (
               <div className="cards" style={{ marginTop: 18 }}>
                 <div className="note" style={{ marginTop: 0 }}>
                   <IconInfo />
@@ -500,7 +606,7 @@ export default function Flow({ token }: { token: string }) {
                 </div>
               </div>
             )}
-            {!mitra && (
+            {!canClaim && (
               <div className="btn-row">
                 <button type="button" className="btn btn-secondary" onClick={() => navigate({ s: 'home' })}>
                   Selesai
@@ -551,17 +657,27 @@ export default function Flow({ token }: { token: string }) {
                     <button
                       key={b}
                       type="button"
-                      className="card"
+                      className="card bank-card"
                       onClick={() => {
                         setClaim((c) => ({ ...c, bank: b }));
                         navigate({ s: 'account' });
                       }}
                     >
-                      {b}
+                      <span className="bank-logo">
+                        <img src={BANK_LOGOS[b]} alt="" width={120} height={32} />
+                      </span>
+                      <span className="bank-name">{b}</span>
                     </button>
                   ))}
-                  <button type="button" className="card" onClick={() => navigate({ s: 'otherbank' })}>
-                    Bank lain
+                  <button
+                    type="button"
+                    className="card bank-card bank-card--other"
+                    onClick={() => navigate({ s: 'otherbank' })}
+                  >
+                    <span className="bank-other-icon" aria-hidden="true">
+                      <IconBuilding />
+                    </span>
+                    <span className="bank-name">Bank lain</span>
                   </button>
                 </div>
               </>
@@ -842,6 +958,11 @@ function NameSearch({
   );
 }
 
+function guestValid(guest: { name: string; title: string; affiliation: string }): boolean {
+  const valid = (value: string): boolean => value.trim().length >= 2;
+  return valid(guest.name) && valid(guest.title) && valid(guest.affiliation);
+}
+
 function digitsOnly(number: string): string {
   return number.replace(/[\s.\-]/g, '');
 }
@@ -925,11 +1046,12 @@ function IconBuilding() {
   );
 }
 
-function IconAcademic() {
+function IconUserPlus() {
   return (
     <svg {...iconProps} width={20} height={20}>
-      <path d="m22 10-10-5L2 10l10 5 10-5Z" />
-      <path d="M6 12v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 10v6" />
+      <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+      <circle cx="9" cy="7" r="4" />
+      <path d="M19 8v6M22 11h-6" />
     </svg>
   );
 }

@@ -112,7 +112,7 @@ function createBlobStore(): Store {
         });
         return true;
       } catch (err) {
-        // put gagal — nilai kita tidak tersimpan. Cek apakah penyebabnya
+        // put gagal - nilai kita tidak tersimpan. Cek apakah penyebabnya
         // key sudah ada (error bentuknya tidak didokumentasikan secara
         // stabil, jadi diverifikasi dengan head()).
         try {
@@ -181,7 +181,7 @@ function createFileStore(): Store {
       const target = filePath(key);
       await fs.mkdir(path.dirname(target), { recursive: true });
       try {
-        // flag 'wx': gagal bila berkas sudah ada — atomik di level berkas.
+        // flag 'wx': gagal bila berkas sudah ada - atomik di level berkas.
         await fs.writeFile(target, JSON.stringify(value), { flag: 'wx' });
         return true;
       } catch (err) {

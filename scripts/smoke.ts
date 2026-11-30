@@ -61,7 +61,8 @@ try {
   const goodHtml = await good.text();
   check(`/p/<token> -> 200`, good.status === 200);
   check('berisi pilihan kelompok tamu', goodHtml.includes('Pilih kelompok'));
-  check('berisi kartu Mitra dan Instansi', goodHtml.includes('Mitra dan Instansi'));
+  check('berisi kartu Mitra GC', goodHtml.includes('Mitra GC'));
+  check('berisi kartu Lain-lain', goodHtml.includes('Lain-lain'));
 
   const bad = await fetch(`${BASE}/p/token-salah`);
   check('/p/token-salah -> 404', bad.status === 404);
@@ -76,6 +77,19 @@ try {
   check('/admin (belum login) -> halaman PIN', adminHtml.includes('PIN'));
 } finally {
   server.kill('SIGTERM');
+  // Tunggu proses anak benar-benar berhenti sebelum keluar; di Windows,
+  // process.exit saat handle anak masih menutup bisa memicu assertion libuv.
+  await new Promise<void>((resolve) => {
+    if (server.exitCode !== null) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(resolve, 3000);
+    server.once('exit', () => {
+      clearTimeout(timer);
+      resolve();
+    });
+  });
 }
 
 console.log(`\nSelesai: ${passed} lulus, ${failed} gagal`);

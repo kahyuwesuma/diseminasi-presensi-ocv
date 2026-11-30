@@ -137,7 +137,7 @@ export default function AttendanceTable({ rows }: { rows: AttendanceRow[] }) {
                         {row.method === 'qr' ? 'QR' : 'Manual'}
                       </span>
                     ) : (
-                      <span className="muted">—</span>
+                      <span className="muted">-</span>
                     )}
                   </td>
                   <td data-label="Aksi">
@@ -148,13 +148,13 @@ export default function AttendanceTable({ rows }: { rows: AttendanceRow[] }) {
                           className="btn btn-secondary btn-small"
                           title="Batalkan kehadiran?"
                           confirmLabel="Ya, batalkan"
-                          message={`Batalkan kehadiran ${row.name}? Status akan kembali menjadi "belum hadir" dan peserta dapat melakukan presensi ulang.`}
+                          message={`Batalkan kehadiran ${row.name}? Status kembali menjadi "belum hadir", data rekening klaim transport ikut dihapus, dan peserta dapat melakukan presensi ulang.`}
                         >
                           Batalkan
                         </ConfirmButton>
                       </form>
                     ) : (
-                      <span className="muted">—</span>
+                      <span className="muted">-</span>
                     )}
                   </td>
                 </tr>

@@ -38,15 +38,15 @@ export default function ClaimsTable({ rows }: { rows: ClaimRowView[] }) {
     <div className="table-card">
       <div className="table-toolbar">
         <div className="table-toolbar-top">
-          <h3>Daftar klaim mitra</h3>
+          <h3>Daftar klaim uang transport</h3>
           <span className="result-count">
-            {filtered.length} dari {rows.length} mitra
+            {filtered.length} dari {rows.length} peserta
           </span>
         </div>
         <div className="table-controls">
           <div className="searchfield">
             <label htmlFor="cari-klaim" className="sr-only">
-              Cari mitra berdasarkan nama atau instansi
+              Cari peserta berdasarkan nama atau instansi
             </label>
             <IconSearch />
             <input
@@ -90,8 +90,8 @@ export default function ClaimsTable({ rows }: { rows: ClaimRowView[] }) {
         <div className="table-empty">
           <div className="empty-state" role="status">
             <IconSearch />
-            <p>Tidak ada mitra yang cocok</p>
-            <span>Ubah kata kunci atau filter status untuk melihat mitra lain.</span>
+            <p>Tidak ada peserta yang cocok</p>
+            <span>Ubah kata kunci atau filter status untuk melihat peserta lain.</span>
           </div>
         </div>
       ) : (
@@ -121,7 +121,7 @@ export default function ClaimsTable({ rows }: { rows: ClaimRowView[] }) {
                     {row.hasClaim ? row.masked : <span className="muted">Belum mengisi</span>}
                   </td>
                   <td data-label="Terkirim" className="mono">
-                    {row.hasClaim ? row.sentAt : <span className="muted">—</span>}
+                    {row.hasClaim ? row.sentAt : <span className="muted">-</span>}
                   </td>
                   <td data-label="Status">
                     <span className={`badge ${row.hasClaim ? 'badge-success' : 'badge-neutral'}`}>
@@ -137,7 +137,7 @@ export default function ClaimsTable({ rows }: { rows: ClaimRowView[] }) {
 
       <div className="table-footer">
         <span>
-          Menampilkan {filtered.length} dari {rows.length} mitra
+          Menampilkan {filtered.length} dari {rows.length} peserta
         </span>
         <span>{rows.filter((row) => row.hasClaim).length} klaim terkirim</span>
       </div>

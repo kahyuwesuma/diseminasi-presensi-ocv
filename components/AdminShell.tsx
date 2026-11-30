@@ -1,7 +1,7 @@
 'use client';
 
 import Image from 'next/image';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { logoutAction } from '@/app/admin/actions';
 
 const NAV_SECTIONS = [
@@ -19,6 +19,35 @@ export default function AdminShell({
 }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<string>('ringkasan');
+  const [desktop, setDesktop] = useState(false);
+  const sidebarRef = useRef<HTMLElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const wasOpen = useRef(false);
+
+  useEffect(() => {
+    const query = window.matchMedia('(min-width: 1024px)');
+    const sync = () => setDesktop(query.matches);
+    sync();
+    query.addEventListener('change', sync);
+    return () => query.removeEventListener('change', sync);
+  }, []);
+
+  useEffect(() => {
+    if (open) {
+      wasOpen.current = true;
+      const timer = window.setTimeout(() => {
+        const first = sidebarRef.current?.querySelector<HTMLElement>(
+          'a[href], button:not([disabled])'
+        );
+        first?.focus({ preventScroll: true });
+      }, 260);
+      return () => window.clearTimeout(timer);
+    }
+    if (wasOpen.current) {
+      wasOpen.current = false;
+      triggerRef.current?.focus();
+    }
+  }, [open]);
 
   useEffect(() => {
     if (!open) return;
@@ -58,18 +87,26 @@ export default function AdminShell({
     };
   }, []);
 
+  const sidebarHidden = !desktop && !open;
+
   return (
     <div className="admin-layout">
       <a className="skip-link" href="#admin-konten">
         Lewati ke konten
       </a>
 
-      <aside id="admin-sidebar" className={`admin-sidebar${open ? ' is-open' : ''}`}>
+      <aside
+        id="admin-sidebar"
+        ref={sidebarRef}
+        className={`admin-sidebar${open ? ' is-open' : ''}`}
+        inert={sidebarHidden}
+        aria-hidden={sidebarHidden ? true : undefined}
+      >
         <a
           className="admin-brand"
           href="#ringkasan"
           onClick={() => setOpen(false)}
-          aria-label="Dasbor panitia — kembali ke ringkasan"
+          aria-label="Dasbor panitia, kembali ke ringkasan"
         >
           <Image src="/gc.png" alt="Global Conservation" width={938} height={266} priority />
           <span className="admin-brand-text">
@@ -145,9 +182,10 @@ export default function AdminShell({
         />
       )}
 
-      <div className="admin-main">
+      <div className="admin-main" inert={!desktop && open}>
         <header className="admin-topbar">
           <button
+            ref={triggerRef}
             type="button"
             className="iconbtn"
             aria-label={open ? 'Tutup navigasi' : 'Buka navigasi'}

@@ -46,18 +46,18 @@ export async function GET(request: Request): Promise<Response> {
 
   let csv: string;
   if (type === 'claims') {
-    const mitra = sortByNo(participants.filter((p) => p.group === 'mitra'));
-    const claims = await listLatestClaims(mitra.map((p) => p.id));
+    const eligible = sortByNo(participants.filter((p) => p.canClaim));
+    const claims = await listLatestClaims(eligible.map((p) => p.id));
     const rows: string[][] = [
       ['No', 'Nama', 'Instansi', 'Bank', 'Nomor Rekening', 'Nama Pemilik Rekening', 'Terkirim (WITA)'],
     ];
-    for (const p of mitra) {
+    for (const p of eligible) {
       const c = claims.get(p.id);
       if (!c) continue;
       rows.push([
         String(p.no),
         p.name,
-        p.org ? ORG_LABELS[p.org] : '',
+        p.org ? ORG_LABELS[p.org] : p.group === 'gc' ? 'Staf GC' : 'Mitra GC',
         c.secret.bank,
         excelText(c.secret.number),
         c.secret.holder,
@@ -68,10 +68,11 @@ export async function GET(request: Request): Promise<Response> {
   } else {
     const attendance = await listAllAttendance();
     const byId = new Map(attendance.map((a) => [a.id, a]));
+    const roster = sortByNo(participants);
     const rows: string[][] = [
       ['No', 'ID', 'Nama', 'Jabatan', 'Grup', 'Status', 'Waktu (WITA)', 'Metode'],
     ];
-    for (const p of sortByNo(participants)) {
+    for (const p of roster) {
       const a = byId.get(p.id);
       rows.push([
         String(p.no),
@@ -82,6 +83,21 @@ export async function GET(request: Request): Promise<Response> {
         a ? 'Hadir' : 'Belum hadir',
         a ? witaFull(a.checkedInAt) : '',
         a ? a.method : '',
+      ]);
+    }
+    let no = roster.length;
+    for (const a of attendance) {
+      if (!a.guest) continue;
+      no += 1;
+      rows.push([
+        String(no),
+        a.id,
+        a.name ?? '',
+        a.title ?? '',
+        'Lain-lain',
+        'Hadir',
+        witaFull(a.checkedInAt),
+        a.method,
       ]);
     }
     csv = toCsv(rows);

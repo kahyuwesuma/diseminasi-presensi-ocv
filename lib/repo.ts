@@ -3,12 +3,10 @@ import { decryptClaim, encryptClaim, maskAccount, type ClaimSecret } from './cry
 import { getStore, type StoreEntry } from './store.ts';
 
 /**
- * Aturan bisnis — selalu divalidasi di server.
+ * Aturan bisnis - selalu divalidasi di server.
  */
 
 export type ErrorCode =
-  | 'NOT_OPEN'
-  | 'CLOSED'
   | 'NOT_ELIGIBLE'
   | 'NOT_CHECKED_IN'
   | 'DIGITS'
@@ -25,12 +23,30 @@ export interface CheckInOk {
 }
 export type CheckInResult =
   | CheckInOk
-  | { ok: false; error: 'NOT_OPEN' | 'CLOSED' | 'NOT_ELIGIBLE' | 'SERVER' };
+  | { ok: false; error: 'NOT_ELIGIBLE' | 'INVALID' | 'SERVER' };
 
 export interface ClaimInput {
   bank: string;
   number: string;
   holder: string;
+}
+
+export type ClaimValidation =
+  | { ok: true; value: { bank: string; number: string; holder: string } }
+  | { ok: false; error: 'DIGITS' | 'SHORT' | 'INVALID' };
+
+/** Validasi data rekening yang dipakai alur peserta maupun input admin. */
+export function validateClaimInput(input: ClaimInput): ClaimValidation {
+  const number = input.number.replace(/[\s.\-]/g, '');
+  if (number.length === 0 || /\D/.test(number)) return { ok: false, error: 'DIGITS' };
+  if (number.length < 5) return { ok: false, error: 'SHORT' };
+
+  const bank = input.bank.trim();
+  const holder = input.holder.trim();
+  if (bank.length < 2 || bank.length > 80 || holder.length < 2 || holder.length > 100) {
+    return { ok: false, error: 'INVALID' };
+  }
+  return { ok: true, value: { bank, number, holder } };
 }
 
 export interface ClaimOk {
@@ -41,7 +57,7 @@ export interface ClaimOk {
 }
 export type ClaimResult =
   | ClaimOk
-  | { ok: false; error: Exclude<ErrorCode, 'NOT_OPEN'> };
+  | { ok: false; error: ErrorCode };
 
 export interface AttendanceDoc {
   id: string;
@@ -49,35 +65,47 @@ export interface AttendanceDoc {
   method: 'qr' | 'manual';
   /** true = pembatalan kehadiran (ditulis admin) */
   cancelled?: boolean;
+  /** true = peserta "Lain-lain" yang mengisi identitas sendiri */
+  guest?: boolean;
+  name?: string;
+  title?: string;
+  affiliation?: string;
+}
+
+/** Identitas yang diisi sendiri oleh peserta kelompok Lain-lain. */
+export interface GuestInput {
+  name: string;
+  title: string;
+  affiliation: string;
+}
+
+function guestId(id: string): boolean {
+  return id.startsWith('guest-');
+}
+
+const GUEST_FIELD_MAX = 120;
+
+function normalizeGuest(input: GuestInput): GuestInput | null {
+  const name = input.name?.trim() ?? '';
+  const title = input.title?.trim() ?? '';
+  const affiliation = input.affiliation?.trim() ?? '';
+  const valid = (value: string): boolean =>
+    value.length >= 2 && value.length <= GUEST_FIELD_MAX;
+  if (!valid(name) || !valid(title) || !valid(affiliation)) return null;
+  return { name, title, affiliation };
 }
 
 export interface ClaimDoc {
   id: string;
   savedAt: string;
-  enc: string;
+  enc?: string;
+  /** true = klaim dibatalkan admin; data rekening tidak lagi dipakai. */
+  deleted?: boolean;
 }
 
 export interface ClaimStatus {
   masked: string;
   savedAt: string;
-}
-
-function parseEnvDate(name: string): Date | undefined {
-  const raw = process.env[name];
-  if (!raw) return undefined;
-  const d = new Date(raw);
-  if (Number.isNaN(d.getTime())) {
-    throw new Error(`${name} tidak valid: "${raw}" (gunakan ISO dengan zona waktu, mis. 2026-12-01T08:00:00+08:00)`);
-  }
-  return d;
-}
-
-function eventOpen(): Date | undefined {
-  return parseEnvDate('EVENT_OPEN_AT');
-}
-
-function eventClose(): Date | undefined {
-  return parseEnvDate('EVENT_CLOSE_AT');
 }
 
 function attendancePrefix(id: string): string {
@@ -132,19 +160,11 @@ export async function checkIn(id: string, method: 'qr' | 'manual'): Promise<Chec
     const participant = getParticipant(id);
     if (!participant) return { ok: false, error: 'NOT_ELIGIBLE' };
 
-    if (method === 'qr') {
-      const now = new Date();
-      const open = eventOpen();
-      const close = eventClose();
-      if (open && now < open) return { ok: false, error: 'NOT_OPEN' };
-      if (close && now > close) return { ok: false, error: 'CLOSED' };
-    }
-
     return await withLock(id, async () => {
       const store = await getStore();
       const status = await attendanceStatus(store, id);
       if (status.active) {
-        // Sudah presensi — kembalikan waktu asli, bukan error.
+        // Sudah presensi - kembalikan waktu asli, bukan error.
         return {
           ok: true as const,
           already: true,
@@ -167,17 +187,56 @@ export async function checkIn(id: string, method: 'qr' | 'manual'): Promise<Chec
   }
 }
 
+/**
+ * Presensi peserta kelompok Lain-lain: identitas diisi sendiri, tidak ada
+ * data rekening. Id dokumen dibuat di server sehingga tidak bisa ditebak.
+ */
+export async function checkInGuest(input: GuestInput): Promise<CheckInResult> {
+  try {
+    const guest = normalizeGuest(input);
+    if (!guest) return { ok: false, error: 'INVALID' };
+
+    const baseMs = Date.now();
+    const id = `guest-${baseMs}-${Math.random().toString(36).slice(2, 8)}`;
+    const checkedInAt = new Date().toISOString();
+    return await withLock(id, async () => {
+      const store = await getStore();
+      let created = false;
+      for (let i = 0; i < 200 && !created; i++) {
+        created = await store.create(attendanceKey(id, baseMs + i), {
+          id,
+          checkedInAt,
+          method: 'qr',
+          guest: true,
+          ...guest,
+        });
+      }
+      if (!created) return { ok: false as const, error: 'SERVER' as const };
+      return { ok: true as const, already: false, checkedInAt, method: 'qr' as const };
+    });
+  } catch (err) {
+    console.error('checkInGuest failed', err);
+    return { ok: false, error: 'SERVER' };
+  }
+}
+
 /** Pembatalan kehadiran oleh admin: menulis dokumen baru bertanda cancelled.
  *  Setelah dibatalkan, peserta bisa presensi ulang. */
 export async function cancelCheckIn(id: string): Promise<{ ok: boolean; error?: string }> {
-  const participant = getParticipant(id);
-  if (!participant) return { ok: false, error: 'Peserta tidak dikenal.' };
+  if (!guestId(id) && !getParticipant(id)) return { ok: false, error: 'Peserta tidak dikenal.' };
   try {
     return await withLock(id, async () => {
       const store = await getStore();
       const status = await attendanceStatus(store, id);
       if (!status.active) {
         return { ok: false, error: 'Peserta ini sedang tidak tercatat hadir.' };
+      }
+      const participant = getParticipant(id);
+      if (participant?.canClaim) {
+        const cleared = await clearClaim(id);
+        if (!cleared) {
+          return { ok: false, error: 'Gagal menghapus data rekening. Coba lagi.' };
+        }
       }
       const baseMs = Date.now();
       let created = false;
@@ -197,7 +256,32 @@ export async function cancelCheckIn(id: string): Promise<{ ok: boolean; error?: 
   }
 }
 
-/** Klaim uang transport: hanya mitra, harus sudah presensi, jendela s.d. tutup + 24 jam. */
+/** Hapus klaim dengan dokumen tombstone append-only. Dokumen terbaru
+ *  bertanda deleted sehingga klaim tidak lagi tampil di admin, ekspor,
+ *  maupun status peserta. */
+export async function clearClaim(id: string): Promise<boolean> {
+  try {
+    const store = await getStore();
+    const entries = await store.list(claimPrefix(id));
+    if (entries.length === 0) return true;
+    const latest = entries[entries.length - 1];
+    const doc = await store.read<ClaimDoc>(latest);
+    if (doc.deleted) return true;
+
+    const baseMs = Date.now();
+    const savedAt = new Date().toISOString();
+    let created = false;
+    for (let i = 0; i < 200 && !created; i++) {
+      created = await store.create(claimKey(id, baseMs + i), { id, savedAt, deleted: true });
+    }
+    return created;
+  } catch (err) {
+    console.error('clearClaim failed', err);
+    return false;
+  }
+}
+
+/** Klaim uang transport: mitra/staf GC, harus sudah presensi. */
 export async function saveClaim(id: string, input: ClaimInput): Promise<ClaimResult> {
   try {
     const participant = getParticipant(id);
@@ -209,20 +293,9 @@ export async function saveClaim(id: string, input: ClaimInput): Promise<ClaimRes
       return { ok: false, error: 'NOT_CHECKED_IN' };
     }
 
-    const close = eventClose();
-    if (close && Date.now() > close.getTime() + 24 * 60 * 60 * 1000) {
-      return { ok: false, error: 'CLOSED' };
-    }
-
-    const number = input.number.replace(/[\s.\-]/g, '');
-    if (number.length === 0 || /\D/.test(number)) return { ok: false, error: 'DIGITS' };
-    if (number.length < 5) return { ok: false, error: 'SHORT' };
-
-    const bank = input.bank.trim();
-    const holder = input.holder.trim();
-    if (bank.length < 2 || bank.length > 80 || holder.length < 2 || holder.length > 100) {
-      return { ok: false, error: 'INVALID' };
-    }
+    const validated = validateClaimInput(input);
+    if (!validated.ok) return { ok: false, error: validated.error };
+    const { bank, number, holder } = validated.value;
 
     const enc = encryptClaim({ bank, number, holder });
     const savedAt = new Date().toISOString();
@@ -243,7 +316,7 @@ export async function saveClaim(id: string, input: ClaimInput): Promise<ClaimRes
   }
 }
 
-/** Status klaim (hanya nomor tersamarkan) — untuk mitra yang memindai ulang. */
+/** Status klaim (hanya nomor tersamarkan) - untuk mitra yang memindai ulang. */
 export async function getClaimStatus(id: string): Promise<ClaimStatus | null> {
   const participant = getParticipant(id);
   if (!participant || !participant.canClaim) return null;
@@ -253,6 +326,7 @@ export async function getClaimStatus(id: string): Promise<ClaimStatus | null> {
     if (entries.length === 0) return null;
     const latest = entries[entries.length - 1];
     const doc = await store.read<ClaimDoc>(latest);
+    if (doc.deleted || !doc.enc) return null;
     const secret = decryptClaim(doc.enc);
     return { masked: maskAccount(secret.number), savedAt: doc.savedAt };
   } catch (err) {
@@ -295,7 +369,7 @@ export interface ClaimRow {
   savedAt: string;
 }
 
-/** Klaim terbaru per mitra. */
+/** Klaim terbaru per peserta yang berhak (mitra + staf GC). */
 export async function listLatestClaims(mitraIds: string[]): Promise<Map<string, ClaimRow>> {
   const store = await getStore();
   const result = new Map<string, ClaimRow>();
@@ -305,6 +379,7 @@ export async function listLatestClaims(mitraIds: string[]): Promise<Map<string, 
       if (entries.length === 0) return;
       const latest = entries[entries.length - 1];
       const doc = await store.read<ClaimDoc>(latest);
+      if (doc.deleted || !doc.enc) return;
       result.set(id, { id, secret: decryptClaim(doc.enc), savedAt: doc.savedAt });
     })
   );
