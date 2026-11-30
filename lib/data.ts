@@ -18,7 +18,7 @@ export const EVENT_TITLE = 'Diseminasi Akhir Hasil Penelitian';
 export const EVENT_SUBTITLE =
   'Hibah kolaborasi antara Global Conservation/Yayasan Laut Biru Kepulauan Derawan dan Fakultas Ilmu Sosial dan Ilmu Politik Universitas Mulawarman';
 export const EVENT_LINE =
-  'Selasa, 1 Desember 2026 · 08.00–13.00 WITA · Ibis Samaranda Hotel';
+  'Selasa, 1 Desember 2026 · 08.00–13.00 WITA · Ibis Samarinda Hotel';
 
 export const participants: Participant[] = raw as Participant[];
 
